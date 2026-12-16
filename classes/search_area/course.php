@@ -25,7 +25,6 @@
 
 namespace local_smartsearch\search_area;
 
-
 /**
  * Course search area implementation.
  */

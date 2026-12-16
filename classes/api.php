@@ -25,7 +25,6 @@
 
 namespace local_smartsearch;
 
-
 /**
  * API for plugin registration and extensibility.
  */

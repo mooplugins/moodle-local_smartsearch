@@ -25,7 +25,6 @@
 
 namespace local_smartsearch;
 
-
 /**
  * Handles search analytics.
  */
@@ -109,11 +108,13 @@ class analytics {
             $params = [];
         }
 
-        if ($DB->record_exists_select(
-            'local_smartsearch_log',
-            $userclause . ' AND timestamp > :since',
-            $params + ['since' => $sinceinterval]
-        )) {
+        if (
+            $DB->record_exists_select(
+                'local_smartsearch_log',
+                $userclause . ' AND timestamp > :since',
+                $params + ['since' => $sinceinterval]
+            )
+        ) {
             return false;
         }
 

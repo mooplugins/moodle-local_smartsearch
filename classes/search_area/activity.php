@@ -25,7 +25,6 @@
 
 namespace local_smartsearch\search_area;
 
-
 /**
  * Activity search area implementation.
  */

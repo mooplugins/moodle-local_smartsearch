@@ -25,7 +25,6 @@
 
 namespace local_smartsearch;
 
-
 /**
  * Event observers.
  */

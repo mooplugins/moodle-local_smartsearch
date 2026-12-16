@@ -25,7 +25,6 @@
 
 namespace local_smartsearch;
 
-
 /**
  * Handles permission checks using Moodle's capability system.
  */
@@ -326,8 +325,8 @@ class permissions {
             return $subtitle;
         }
 
-        // /u is required. Without it the bullet is three bytes inside the class,
-        // the split never matches, and a restricted viewer keeps the enrolment count.
+        // The u modifier is required. Without it the bullet is three bytes inside the class.
+        // The split never matches, so a restricted viewer keeps the enrolment count.
         $parts = preg_split('/\s+[•|]\s+/u', $subtitle);
         if ($parts === false || $parts === []) {
             return $subtitle;
@@ -478,8 +477,9 @@ class permissions {
             if (has_capability('moodle/user:viewdetails', $usercontext, $viewerid)) {
                 return new \moodle_url('/user/profile.php', ['id' => $targetuserid]);
             }
-        } catch (\Exception $e) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+        } catch (\Exception $e) {
             // Ignore and try course-context fallback.
+            unset($e);
         }
 
         // Course-context profile only for a course the viewer can open.

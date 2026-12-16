@@ -25,7 +25,6 @@
 
 namespace local_smartsearch;
 
-
 /**
  * Builds category breadcrumb paths without per-level DB queries.
  */

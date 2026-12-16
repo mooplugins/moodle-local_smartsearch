@@ -25,7 +25,6 @@
 
 namespace local_smartsearch\search_area;
 
-
 /**
  * Settings search area implementation.
  */
@@ -210,8 +209,9 @@ class setting extends base {
             try {
                 $urlobj = $settingspage->get_settings_page_url();
                 $url = $urlobj->out(false);
-            } catch (\Exception $e) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+            } catch (\Exception $e) {
                 // Ignore and use default.
+                unset($e);
             }
         } else if (!empty($path)) {
             // Last resort: use the last path segment as the section name.

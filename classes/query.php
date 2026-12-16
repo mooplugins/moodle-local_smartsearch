@@ -25,7 +25,6 @@
 
 namespace local_smartsearch;
 
-
 /**
  * Handles search queries and ranking.
  */

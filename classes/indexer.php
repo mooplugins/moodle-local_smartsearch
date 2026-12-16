@@ -25,7 +25,6 @@
 
 namespace local_smartsearch;
 
-
 /**
  * Handles indexing logic for Smart Search.
  */

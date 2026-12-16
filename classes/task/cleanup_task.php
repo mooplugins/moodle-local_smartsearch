@@ -25,7 +25,6 @@
 
 namespace local_smartsearch\task;
 
-
 /**
  * Scheduled task for cleanup operations.
  */
