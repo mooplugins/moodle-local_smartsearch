@@ -30,6 +30,21 @@ namespace local_smartsearch;
  * Handles search queries and ranking.
  */
 class query {
+    /** Most results one category may return. The results page asks for this many. */
+    public const MAX_LIMIT = 100;
+
+    /** Longest search text accepted, in characters. */
+    public const MAX_QUERY_LENGTH = 200;
+
+    /** Most words taken from one search. */
+    public const MAX_TERMS = 8;
+
+    /** Longest single word used, in characters. */
+    public const MAX_TERM_LENGTH = 64;
+
+    /** Rows read when the SQL search fails and PHP has to filter instead. */
+    public const MAX_FALLBACK_ROWS = 200;
+
     /**
      * Perform a search query.
      *
@@ -39,15 +54,17 @@ class query {
      * @return array<string, array> Categorized results, keyed by record type
      */
     public static function search(string $query, int $userid, int $limit = 50): array {
-        global $DB;
-
-        if (strlen(trim($query)) < 3) {
+        $query = trim($query);
+        if ($query === '' || \core_text::strlen($query) < 3) {
             return [];
         }
+        if (\core_text::strlen($query) > self::MAX_QUERY_LENGTH) {
+            $query = \core_text::substr($query, 0, self::MAX_QUERY_LENGTH);
+        }
+        $limit = self::normalise_limit($limit);
 
         permissions::begin_search_context();
 
-        $query = trim($query);
         $results = [];
 
         // Get all enabled search areas for this user.
@@ -100,6 +117,8 @@ class query {
     protected static function search_area(string $query, string $recordtype, int $userid, int $limit): array {
         global $DB;
 
+        $limit = self::normalise_limit($limit);
+
         // Check if table exists.
         $dbman = $DB->get_manager();
         $table = new \xmldb_table('local_smartsearch_index');
@@ -130,13 +149,13 @@ class query {
             // For each term, create conditions for title and keywords only.
             // Exclude subtitle from search to avoid false matches (e.g., "cat" matching "courses").
             // Subtitle is for display purposes only.
+            // Escape LIKE wildcards so a term is matched literally.
             $termfieldconditions = [];
-            // Use case-insensitive matching so queries like "jane" match "Jane".
-            $termfieldconditions[] = "LOWER(title) LIKE LOWER(?)";
-            $termfieldconditions[] = "LOWER(keywords) LIKE LOWER(?)";
-            // Search in keywords (stored as JSON array in TEXT column).
-            $termparams[] = "%{$term}%";
-            $termparams[] = "%{$term}%";
+            $liketerm = '%' . $DB->sql_like_escape($term) . '%';
+            $termfieldconditions[] = $DB->sql_like('title', '?', false);
+            $termfieldconditions[] = $DB->sql_like('keywords', '?', false);
+            $termparams[] = $liketerm;
+            $termparams[] = $liketerm;
 
             // Group the field conditions for this term with OR.
             $termconditions[] = "(" . implode(' OR ', $termfieldconditions) . ")";
@@ -155,7 +174,7 @@ class query {
         // Build the SQL query - use AND between all field conditions for each term.
         // Select specific columns instead of * to avoid issues with TEXT columns.
         // Order by updatedat first, then we'll sort by relevance in PHP to avoid database compatibility issues.
-        $safelimit = max(1, (int)$limit);
+        $safelimit = self::normalise_limit($limit);
         $sql = "SELECT id, recordtype, recordid, contextpath, title, subtitle, keywords, url, metadata, updatedat, relevance_score
                 FROM {local_smartsearch_index}
                 WHERE recordtype = ?
@@ -184,13 +203,14 @@ class query {
             // If LIKE query failed, use PHP filtering fallback.
             if ($records === false) {
                 // Fetch records using get_records() and filter in PHP.
+                $fallbacklimit = min(self::MAX_FALLBACK_ROWS, $safelimit * 2);
                 $allrecords = $DB->get_records(
                     'local_smartsearch_index',
                     ['recordtype' => $recordtype],
                     'updatedat DESC',
                     '*',
                     0,
-                    $limit * 10
+                    $fallbacklimit
                 );
                 // Filter records in PHP based on search terms.
                 $records = [];
@@ -207,14 +227,8 @@ class query {
                             $keywordsmatch = false;
                             // Keywords is stored as JSON array, so decode and search.
                             if (!empty($record->keywords)) {
-                                $keywords = json_decode($record->keywords, true);
-                                if (is_array($keywords)) {
-                                    $keywordsstr = implode(' ', $keywords);
-                                    $keywordsmatch = stripos($keywordsstr, $term) !== false;
-                                } else {
-                                    // If not JSON, treat as string.
-                                    $keywordsmatch = stripos($record->keywords, $term) !== false;
-                                }
+                                $keywordsstr = self::keywords_to_string($record->keywords);
+                                $keywordsmatch = $keywordsstr !== '' && stripos($keywordsstr, $term) !== false;
                             }
                             if (!$titlematch && !$keywordsmatch) {
                                 $matches = false;
@@ -224,7 +238,7 @@ class query {
                         if ($matches) {
                             $records[] = $record;
                         }
-                        if (count($records) >= $limit) {
+                        if (count($records) >= $safelimit) {
                             break;
                         }
                     }
@@ -258,18 +272,7 @@ class query {
             // Use word boundary matching to avoid partial matches (e.g., "cat" matching "category" or "courses").
             $matchessearch = true;
             $title = $record->title ?? '';
-            $keywordsstr = '';
-            if (!empty($record->keywords)) {
-                $keywords = json_decode($record->keywords, true);
-                if (is_array($keywords)) {
-                    $keywordsstr = implode(' ', $keywords);
-                } else {
-                    $keywordsstr = $record->keywords;
-                }
-            }
-
-            $titlematched = false;
-            $keywordsmatched = false;
+            $keywordsstr = self::keywords_to_string($record->keywords ?? '');
 
             foreach ($searchterms as $term) {
                 // Check title - use simple substring match since SQL already filtered by title LIKE.
@@ -284,13 +287,6 @@ class query {
                     $keywordsmatch = stripos($keywordsstr, $term) !== false;
                 }
 
-                if ($titlematch) {
-                    $titlematched = true;
-                }
-                if ($keywordsmatch) {
-                    $keywordsmatched = true;
-                }
-
                 if (!$titlematch && !$keywordsmatch) {
                     $matchessearch = false;
                     break;
@@ -301,48 +297,31 @@ class query {
                 continue;
             }
 
-            // Filter user email-only matches when:
-            // - email search is disabled in plugin settings, OR
-            // - current user is not allowed to view email addresses.
+            // A viewer who cannot search emails must not confirm an address by pairing a
+            // visible term (name or username) with an email fragment. Drop the row when any
+            // term is satisfied only by the email. Username matches stay searchable.
             if (
                 $recordtype === 'user'
                     && (!get_config('local_smartsearch', 'search_user_emails')
                     || !permissions::can_view_emails($userid))
             ) {
-                // If the match is only in keywords and not in title, check if it's an email match.
-                if ($keywordsmatched && !$titlematched) {
-                    // Get metadata to check if the match is on email.
-                    $metadata = null;
-                    if (!empty($record->metadata)) {
-                        if (is_string($record->metadata)) {
-                            $metadata = json_decode($record->metadata, true);
-                        } else if (is_object($record->metadata)) {
-                            $metadata = (array) $record->metadata;
-                        } else if (is_array($record->metadata)) {
-                            $metadata = $record->metadata;
-                        }
-                    }
-
-                    // Check if any search term matches the email in metadata.
-                    $emailmatch = true;
-                    if ($metadata && isset($metadata['email'])) {
-                        $email = $metadata['email'] ?? '';
-                        foreach ($searchterms as $term) {
-                            if (stripos($email, $term) === false) {
-                                $emailmatch = false;
-                                break;
-                            }
-                        }
-                    } else {
-                        $emailmatch = false;
-                    }
-
-                    // If the match is on email (not username), filter it out.
-                    if ($emailmatch) {
+                $metadata = self::decode_index_metadata($record->metadata ?? null);
+                $email = (string) ($metadata['email'] ?? '');
+                $username = (string) ($metadata['username'] ?? '');
+                foreach ($searchterms as $term) {
+                    if (stripos($title, $term) !== false) {
                         continue;
                     }
-                    // If we can't determine (metadata not available), be conservative and allow it
-                    // (it might be a username match, which should always be searchable).
+                    if ($username !== '' && stripos($username, $term) !== false) {
+                        continue;
+                    }
+                    if ($email !== '' && stripos($email, $term) !== false) {
+                        $matchessearch = false;
+                        break;
+                    }
+                }
+                if (!$matchessearch) {
+                    continue;
                 }
             }
 
@@ -611,11 +590,86 @@ class query {
      */
     protected static function prepare_search_terms(string $query): array {
         // Split query into words and clean them.
-        $terms = preg_split('/\s+/', trim($query));
-        $terms = array_filter($terms, function ($term) {
-            return strlen($term) >= 3;
-        });
-        return array_values($terms);
+        $terms = preg_split('/\s+/u', trim($query));
+        if ($terms === false) {
+            return [];
+        }
+        $terms = array_values(array_filter($terms, function ($term) {
+            return \core_text::strlen($term) >= 3;
+        }));
+        if (count($terms) > self::MAX_TERMS) {
+            $terms = array_slice($terms, 0, self::MAX_TERMS);
+        }
+        foreach ($terms as $index => $term) {
+            if (\core_text::strlen($term) > self::MAX_TERM_LENGTH) {
+                $terms[$index] = \core_text::substr($term, 0, self::MAX_TERM_LENGTH);
+            }
+        }
+        return $terms;
+    }
+
+    /**
+     * Clamp a requested result limit to the range the search will actually run.
+     *
+     * @param int $limit Requested limit
+     * @return int
+     */
+    public static function normalise_limit(int $limit): int {
+        return max(1, min(self::MAX_LIMIT, $limit));
+    }
+
+    /**
+     * Turn stored keywords into one string, skipping values that are not text.
+     *
+     * @param mixed $raw Keywords JSON or a plain string
+     * @return string
+     */
+    protected static function keywords_to_string($raw): string {
+        if (is_array($raw)) {
+            $keywords = $raw;
+        } else if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            $keywords = is_array($decoded) ? $decoded : [$raw];
+        } else if (is_scalar($raw)) {
+            $keywords = [(string) $raw];
+        } else {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($keywords as $keyword) {
+            // Indexed plugin paths can contain an empty object. Skip it.
+            if (!is_scalar($keyword)) {
+                continue;
+            }
+            $keyword = trim((string) $keyword);
+            if ($keyword !== '') {
+                $parts[] = $keyword;
+            }
+        }
+        return implode(' ', $parts);
+    }
+
+    /**
+     * Decode index metadata stored as JSON or already as an array.
+     *
+     * @param mixed $raw Stored metadata
+     * @return array<string, mixed>
+     */
+    protected static function decode_index_metadata($raw): array {
+        if (is_array($raw)) {
+            return $raw;
+        }
+        if (is_object($raw)) {
+            return (array) $raw;
+        }
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+        return [];
     }
 
     /**

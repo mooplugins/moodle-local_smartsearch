@@ -155,5 +155,9 @@ function xmldb_local_smartsearch_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026110600, 'local', 'smartsearch');
     }
 
+    if ($oldversion < 2026120200) {
+        upgrade_plugin_savepoint(true, 2026120200, 'local', 'smartsearch');
+    }
+
     return true;
 }

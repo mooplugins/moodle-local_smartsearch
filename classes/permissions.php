@@ -326,9 +326,16 @@ class permissions {
             return $subtitle;
         }
 
-        $parts = preg_split('/\s+[•|]\s+/', $subtitle) ?: [];
+        // /u is required. Without it the bullet is three bytes inside the class,
+        // the split never matches, and a restricted viewer keeps the enrolment count.
+        $parts = preg_split('/\s+[•|]\s+/u', $subtitle);
+        if ($parts === false || $parts === []) {
+            return $subtitle;
+        }
+
+        $lastindex = count($parts) - 1;
         $kept = [];
-        foreach ($parts as $part) {
+        foreach ($parts as $index => $part) {
             $part = trim($part);
             if ($part === '') {
                 continue;
@@ -339,6 +346,17 @@ class permissions {
                     $remove = true;
                     break;
                 }
+            }
+            // The count is stored in the indexer's language and is always the last
+            // segment, ending in ": <number>". Drop that segment when the label
+            // does not match the viewer's language.
+            if (
+                !$remove
+                && $index === $lastindex
+                && $lastindex > 0
+                && preg_match('/:\s*\d+\s*$/u', $part)
+            ) {
+                $remove = true;
             }
             if (!$remove) {
                 $kept[] = $part;
@@ -464,8 +482,10 @@ class permissions {
             // Ignore and try course-context fallback.
         }
 
-        // Fallback to any shared active course where viewer can see participant details.
-        $sharedcourseid = self::get_shared_visible_course_for_users($viewerid, $targetuserid);
+        // Course-context profile only for a course the viewer can open.
+        // A hidden course they cannot enter makes /user/view.php an access notice.
+        // Moodle still allows /user/profile.php for that pair, so that is the fallback.
+        $sharedcourseid = self::get_shared_visible_course_for_users($viewerid, $targetuserid, true);
         if ($sharedcourseid) {
             return new \moodle_url('/user/view.php', ['id' => $targetuserid, 'course' => $sharedcourseid]);
         }
@@ -676,14 +696,24 @@ class permissions {
     /**
      * Find a shared active course where viewer can see target user's details.
      *
+     * Search inclusion is unchanged: Moodle's own profile policy can allow the
+     * person to be seen through a hidden shared course. Pass $requirecourseaccess
+     * when the course id will be put on a link. /user/view.php denies a course
+     * the viewer cannot open, so that link must skip those courses.
+     *
      * @param int $viewerid
      * @param int $targetuserid
+     * @param bool $requirecourseaccess Skip courses the viewer cannot open
      * @return int Course ID or 0 when none found
      */
-    protected static function get_shared_visible_course_for_users(int $viewerid, int $targetuserid): int {
+    protected static function get_shared_visible_course_for_users(
+        int $viewerid,
+        int $targetuserid,
+        bool $requirecourseaccess = false
+    ): int {
         global $DB;
 
-        $cachekey = $viewerid . ':' . $targetuserid;
+        $cachekey = $viewerid . ':' . $targetuserid . ':' . (int) $requirecourseaccess;
         if (array_key_exists($cachekey, self::$sharedcoursecache)) {
             return self::$sharedcoursecache[$cachekey];
         }
@@ -744,6 +774,9 @@ class permissions {
                     has_capability('moodle/user:viewdetails', $coursecontext, $viewerid)
                     || has_capability('moodle/course:viewparticipants', $coursecontext, $viewerid)
                 ) {
+                    if ($requirecourseaccess && !self::can_view_course($viewerid, $courseid)) {
+                        continue;
+                    }
                     $recordset->close();
                     self::$sharedcoursecache[$cachekey] = $courseid;
                     return $courseid;

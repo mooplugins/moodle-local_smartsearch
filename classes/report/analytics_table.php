@@ -131,11 +131,23 @@ class analytics_table extends \table_sql {
      * @return string Formatted query
      */
     public function col_query($row) {
+        $value = (string) $row->query;
         if (empty($this->download)) {
-            return format_string($row->query);
+            return format_string($value);
         }
 
-        return $row->query;
+        // Core's exporter runs this helper again. A value that already starts with
+        // an apostrophe is left as it is, so this does not prefix twice.
+        // Early 4.5 builds do not have the helper and write the cell unchanged.
+        if (method_exists(\core\dataformat::class, 'escape_spreadsheet_formula')) {
+            $escaped = \core\dataformat::escape_spreadsheet_formula($value);
+            return $escaped ?? $value;
+        }
+        if ($value !== '-' && preg_match('/^[\t\r\n ]*[=+\-@]/', $value)) {
+            $value = "'" . $value;
+        }
+
+        return $value;
     }
 
     /**

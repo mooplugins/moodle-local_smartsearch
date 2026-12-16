@@ -2,6 +2,20 @@
 
 All notable changes to the Smart Search plugin are documented here.
 
+## 1.0.18 - 2026-12-16
+
+### Fixed
+
+- User search results no longer link to a course the viewer cannot open. A hidden shared course still follows Moodle's own profile rules for whether the person is listed; the link falls back to the public profile.
+- Course enrolment counts are removed again for viewers without `moodle/course:update`. The subtitle splitter now treats the bullet as one character, including counts stored in another language. [GHSA-rwpw-4v6f-8ccg](https://github.com/mooplugins/moodle-local_smartsearch/security/advisories/GHSA-rwpw-4v6f-8ccg)
+- With email search enabled, a name or username term can no longer be combined with an email fragment to confirm that fragment. Viewers who may see emails are unchanged. [GHSA-v9rp-x77m-mxhw](https://github.com/mooplugins/moodle-local_smartsearch/security/advisories/GHSA-v9rp-x77m-mxhw)
+- Search requests are bounded: at most 100 results per category, 200 characters, and 8 words. Terms are matched literally, so `%` and `_` are not wildcards. A very long query is shortened before it is logged. [GHSA-mphv-5rvv-vfm3](https://github.com/mooplugins/moodle-local_smartsearch/security/advisories/GHSA-mphv-5rvv-vfm3)
+- Analytics stores at most one search every 2 seconds per user, and at most 200 rows per user in any 24-hour period. [GHSA-cx83-4636-c7q9](https://github.com/mooplugins/moodle-local_smartsearch/security/advisories/GHSA-cx83-4636-c7q9)
+- Analytics downloads prefix a spreadsheet formula character in the plugin, so that does not depend only on the Moodle version. [GHSA-g9xm-6525-jqr8](https://github.com/mooplugins/moodle-local_smartsearch/security/advisories/GHSA-g9xm-6525-jqr8)
+- The CI workflow pins its actions to reviewed commits, installs moodle-plugin-ci 4.5.13, and sets the token to read-only.
+- The edit-user action uses `moodle/user:editprofile`. `moodle/user:edit` is not a capability on supported Moodle versions, and looking it up raised a debugging notice on every user result.
+- Search ignores non-text keyword values, so an indexed plugin path no longer raises an array-to-string warning.
+
 ## 1.0.17 - 2026-11-06
 
 ### Fixed

@@ -22,7 +22,7 @@ Security fixes are published on the latest release. Older releases in this line 
 
 | Version | Security fixes |
 | --- | --- |
-| 1.0.16 | Supported |
-| Older releases | Upgrade to 1.0.16 |
+| 1.0.18 | Supported |
+| Older releases | Upgrade to 1.0.18 |
 
 This release supports Moodle 4.5 through 5.2.

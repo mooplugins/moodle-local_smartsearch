@@ -72,8 +72,8 @@ class actions {
             ];
         }
 
-        // Edit user (admins only).
-        if (has_capability('moodle/user:edit', \context_user::instance($targetuserid), $userid)) {
+        // Edit user. moodle/user:edit was removed; edit profile is the capability user/edit.php checks.
+        if (has_capability('moodle/user:editprofile', \context_user::instance($targetuserid), $userid)) {
             $actions[] = [
                 'label' => get_string('action_edit', 'local_smartsearch'),
                 'url' => new \moodle_url('/user/edit.php', ['id' => $targetuserid]),

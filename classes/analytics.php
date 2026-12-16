@@ -36,10 +36,20 @@ class analytics {
     /** Longest retention a site can store. */
     public const MAX_RETENTION_DAYS = 3650;
 
+    /** Shortest gap between two stored searches for the same user. */
+    public const MIN_LOG_INTERVAL = 2;
+
+    /** Most rows one user may add in a day. */
+    public const MAX_LOGS_PER_DAY = 200;
+
+    /** Stored query length. Matches the query column. */
+    public const MAX_STORED_QUERY_LENGTH = 255;
+
     /**
      * Log a search query for the current user.
      *
-     * Guest and not-logged-in searches are stored without a user id and are removed by retention only.
+     * Guest and not-logged-in searches are stored without a user id.
+     * They share one rate-limit bucket and are removed by retention.
      *
      * @param string $query The search query
      * @param int $resultcount The number of results
@@ -57,6 +67,16 @@ class analytics {
             $userid = (int) $USER->id;
         }
 
+        $query = trim($query);
+        if (\core_text::strlen($query) > self::MAX_STORED_QUERY_LENGTH) {
+            $query = \core_text::substr($query, 0, self::MAX_STORED_QUERY_LENGTH);
+        }
+
+        // Bound how fast one account can grow the log. Search itself still runs.
+        if (!self::can_log_now($userid)) {
+            return false;
+        }
+
         $record = (object) [
             'userid' => $userid,
             'query' => $query,
@@ -66,6 +86,43 @@ class analytics {
         ];
 
         return $DB->insert_record('local_smartsearch_log', $record) !== false;
+    }
+
+    /**
+     * Whether this user may store another search right now.
+     *
+     * Guests share one bucket because their rows are stored without a user id.
+     *
+     * @param int|null $userid User id, or null for a guest
+     * @return bool
+     */
+    protected static function can_log_now(?int $userid): bool {
+        global $DB;
+
+        $sinceinterval = time() - self::MIN_LOG_INTERVAL;
+        $sinceday = time() - DAYSECS;
+        if ($userid) {
+            $userclause = 'userid = :userid';
+            $params = ['userid' => $userid];
+        } else {
+            $userclause = 'userid IS NULL';
+            $params = [];
+        }
+
+        if ($DB->record_exists_select(
+            'local_smartsearch_log',
+            $userclause . ' AND timestamp > :since',
+            $params + ['since' => $sinceinterval]
+        )) {
+            return false;
+        }
+
+        $count = $DB->count_records_select(
+            'local_smartsearch_log',
+            $userclause . ' AND timestamp > :since',
+            $params + ['since' => $sinceday]
+        );
+        return $count < self::MAX_LOGS_PER_DAY;
     }
 
     /**
