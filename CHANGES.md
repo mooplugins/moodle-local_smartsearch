@@ -2,7 +2,7 @@
 
 All notable changes to the Smart Search plugin are documented here.
 
-## Unreleased
+## 1.0.19 - 2026-12-22
 
 ### Fixed
 
