@@ -42,11 +42,7 @@ class cleanup_task extends \core\task\scheduled_task {
      * Execute task.
      */
     public function execute() {
-        if (!get_config('local_smartsearch', 'enable')) {
-            return;
-        }
-
-        // Clean up old analytics data.
+        // Expire stored queries even when search or analytics is switched off.
         \local_smartsearch\analytics::cleanup_old_data();
 
         // Clean up orphaned index entries (handled in indexer).

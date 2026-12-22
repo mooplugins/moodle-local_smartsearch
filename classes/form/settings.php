@@ -171,7 +171,6 @@ class settings extends \moodleform {
         $mform->setType('local_smartsearch_analytics_retention', PARAM_INT);
         $mform->setDefault('local_smartsearch_analytics_retention', get_config('local_smartsearch', 'analytics_retention', 365));
         $mform->addRule('local_smartsearch_analytics_retention', null, 'numeric', null, 'client');
-        $mform->disabledIf('local_smartsearch_analytics_retention', 'local_smartsearch_enable_analytics');
         $mform->addElement(
             'static',
             'local_smartsearch_analytics_retention_desc',

@@ -2,6 +2,13 @@
 
 All notable changes to the Smart Search plugin are documented here.
 
+## Unreleased
+
+### Fixed
+
+- Stored search queries are deleted after the retention period even when analytics or the plugin is switched off.
+- The README now says each analytics query is stored with the user who searched. The report still does not show who searched.
+
 ## 1.0.18 - 2026-12-16
 
 ### Fixed

@@ -42,13 +42,13 @@ Categories can be enabled or disabled to match how the site is used.
 
 ### Optional analytics
 
-When enabled, Smart Search records **anonymous search queries** and provides an analytics report with insights such as:
+When enabled, Smart Search records search queries and provides an analytics report with insights such as:
 
 - Most searched keywords
 - Top search queries
 - Search activity over time
 
-Analytics is enabled by default with a **365-day retention** period; both can be changed in plugin settings. Search logs do not store personally identifiable user information tied to queries.
+Each query is stored with the user who searched, so it can be exported or deleted with that user's personal data through Moodle's Privacy API. The analytics report does not show who searched. Queries are kept for the configured retention period, 365 days by default, including after analytics is switched off. Analytics starts recording only after the setting is saved on.
 
 ### Built for Moodle
 
@@ -84,8 +84,8 @@ Key settings are available under **Site administration → Plugins → Local plu
 | Enable Smart Search | Turn the plugin on or off site-wide |
 | Search categories | Enable/disable users, courses, activities, settings, plugins, categories |
 | Search user emails | Allow email addresses in user search (permission-dependent) |
-| Enable analytics | Log anonymous search queries |
-| Analytics retention | How long to keep log data (default: 365 days) |
+| Enable analytics | Store each search query with the user who searched |
+| Analytics retention | How long to keep stored queries, including after analytics is switched off (default: 365 days) |
 | Index now | Trigger a full re-index manually |
 
 The analytics report is available at **Site administration → Reports → Smart Search Analytics** when analytics is enabled.
@@ -95,7 +95,7 @@ The analytics report is available at **Site administration → Reports → Smart
 The plugin implements the Moodle Privacy API (`classes/privacy/provider.php`).
 
 - **Search index** (`local_smartsearch_index`) — copies of searchable titles, subtitles, and metadata used to power search.
-- **Analytics log** (`local_smartsearch_log`) — anonymous query text, result counts, and timestamps when analytics is enabled.
+- **Analytics log** (`local_smartsearch_log`) — query text linked to the user who searched, result counts, and timestamps, when analytics is enabled.
 
 See the plugin's privacy provider for export and deletion support.
 

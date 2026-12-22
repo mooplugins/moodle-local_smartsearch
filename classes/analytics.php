@@ -152,16 +152,14 @@ class analytics {
     }
 
     /**
-     * Clean up old analytics data.
+     * Delete stored search queries older than the retention period.
+     *
+     * This runs whether or not analytics is currently collecting new queries.
      *
      * @return int Number of records deleted
      */
     public static function cleanup_old_data(): int {
         global $DB;
-
-        if (!get_config('local_smartsearch', 'enable_analytics')) {
-            return 0;
-        }
 
         $retentiondays = self::normalise_retention(get_config('local_smartsearch', 'analytics_retention'));
         $cutoff = time() - ($retentiondays * DAYSECS);
